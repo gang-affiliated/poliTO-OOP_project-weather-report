@@ -2,14 +2,21 @@ package com.weather.report.services;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 
 import com.weather.report.WeatherReport;
+import com.weather.report.model.ThresholdType;
 import com.weather.report.model.entities.Measurement;
+import com.weather.report.model.entities.Network;
+import com.weather.report.model.entities.Operator;
 import com.weather.report.model.entities.Sensor;
+import com.weather.report.model.entities.Threshold;
+import com.weather.report.persistence.PersistenceManager;
 import com.weather.report.repositories.CRUDRepository;
+import com.weather.report.repositories.MeasurementRepository;
+import jakarta.persistence.EntityManager;
 
 /**
  * Service responsible for importing measurements from CSV files and validating
@@ -30,26 +37,39 @@ public class DataImportingService {
    * @param filePath path to the CSV file to import
    */
   public static void storeMeasurements(String filePath) {
-    CRUDRepository<Measurement, Long> measurementRepository = new CRUDRepository<>(Measurement.class);
-    DateTimeFormatter formatter = DateTimeFormatter.ofPattern(WeatherReport.DATE_FORMAT); //defined in WeatherReport
-    try(BufferedReader br = new BufferedReader(new FileReader(filePath))) {
-      String line = br.readLine(); //skip header
-      while((line = br.readLine()) != null) {
-        String[] values = line.split(",");
-        if (line.isBlank() || values.length != 5) {
-          continue; //skip malformed lines
+    MeasurementRepository measurementRepository = new MeasurementRepository();
+    DateTimeFormatter formatter = DateTimeFormatter.ofPattern(WeatherReport.DATE_FORMAT);
+
+    try (BufferedReader br = new BufferedReader(new FileReader(filePath))) {
+      String line = br.readLine(); 
+      if (line == null) {
+        return; 
+      }
+
+      while ((line = br.readLine()) != null) {
+        if (line.isBlank()) {
+          continue;
         }
-        LocalDateTime timestamp = LocalDateTime.parse(values[0].trim(), formatter);
-        String networkCode = values[1].trim();
-        String gatewayCode = values[2].trim();
-        String sensorCode = values[3].trim();
-        double value = Double.parseDouble(values[4].trim());
+
+        String[] parts = line.split(",");
+        if (parts.length < 5) {
+          continue; 
+        }
+
+        LocalDateTime timestamp = LocalDateTime.parse(parts[0].trim(), formatter);
+        String networkCode = parts[1].trim();
+        String gatewayCode = parts[2].trim();
+        String sensorCode = parts[3].trim();
+        double value = Double.parseDouble(parts[4].trim());
+
         Measurement measurement = new Measurement(networkCode, gatewayCode, sensorCode, value, timestamp);
+
         measurementRepository.create(measurement);
+
         checkMeasurement(measurement);
       }
-    } catch (IOException e) {
-      throw new RuntimeException(e);
+    } catch (Exception e) {
+      throw new RuntimeException("Failed to import measurements from: " + filePath, e);
     }
   }
 
@@ -72,6 +92,65 @@ public class DataImportingService {
         .findFirst()
         .orElse(null);
     /***********************************************************************/
+    
+    // Check if sensor exists and has a threshold
+    if (currentSensor == null) {
+      return;
+    }
+    
+    Threshold threshold = currentSensor.getThreshold();
+    if (threshold == null) {
+      return;
+    }
+    
+    // Check if measurement value violates the threshold
+    double measurementValue = measurement.getValue();
+    double thresholdValue = threshold.getValue();
+    ThresholdType thresholdType = threshold.getType();
+    
+    boolean isViolation = false;
+    if (thresholdType == ThresholdType.GREATER_THAN) {
+      isViolation = measurementValue > thresholdValue;
+    } else if (thresholdType == ThresholdType.LESS_THAN) {
+      isViolation = measurementValue < thresholdValue;
+    } else if (thresholdType == ThresholdType.GREATER_OR_EQUAL) {
+      isViolation = measurementValue >= thresholdValue;
+    } else if (thresholdType == ThresholdType.LESS_OR_EQUAL) {
+      isViolation = measurementValue <= thresholdValue;
+    } else if (thresholdType == ThresholdType.EQUAL) {
+      isViolation = measurementValue == thresholdValue;
+    } else if (thresholdType == ThresholdType.NOT_EQUAL) {
+      isViolation = measurementValue != thresholdValue;
+    }
+    
+    // If violation detected, notify operators
+    if (isViolation) {
+      // Get the network with operators eagerly loaded using JOIN FETCH
+      EntityManager em = PersistenceManager.getEntityManager();
+      try {
+        Network network = em.createQuery(
+            "SELECT n FROM WR_NETWORK n LEFT JOIN FETCH n.operators WHERE n.code = :code",
+            Network.class)
+            .setParameter("code", measurement.getNetworkCode())
+            .getResultStream()
+            .findFirst()
+            .orElse(null);
+        
+        if (network != null) {
+          Collection<Operator> operators = network.getOperators();
+          // Force initialization of operators collection while EM is still open
+          if (operators != null && !operators.isEmpty()) {
+            // Access operators to ensure they're fully loaded
+            operators.size();
+            // Create a copy of the operators list to use after EM closes
+            Collection<Operator> operatorsCopy = new java.util.ArrayList<>(operators);
+            AlertingService.notifyThresholdViolation(operatorsCopy, measurement.getSensorCode());
+          }
+        }
+      } finally {
+        em.close();
+      }
+    }
   }
 
 }
