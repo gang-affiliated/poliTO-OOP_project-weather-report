@@ -7,10 +7,13 @@ import com.weather.report.services.AlertingService;
 import com.weather.report.model.entities.Operator;
 import com.weather.report.model.entities.User;
 import com.weather.report.reports.NetworkReport;
+import com.weather.report.reports.NetworkReportImpl;
 import com.weather.report.exceptions.ElementNotFoundException;
 import com.weather.report.exceptions.IdAlreadyInUseException;
 import com.weather.report.exceptions.InvalidInputDataException;
 import com.weather.report.exceptions.UnauthorizedException;
+import com.weather.report.persistence.PersistenceManager;
+import jakarta.persistence.EntityManager;
 import java.util.Collection;
 import java.util.ArrayList;
 
@@ -167,16 +170,72 @@ public class NetworkOperationImplementation implements NetworkOperations {
             throw new ElementNotFoundException("Operator does not exist");
         }
 
-        n.addOperator(o);
-        //networkRepository.update(n);
-
-        return networkRepository.updateAndRefresh(n, networkCode, "code", "operators");
+        // Use a single EntityManager session to update and re-read with operators loaded
+        EntityManager em = PersistenceManager.getEntityManager();
+        jakarta.persistence.EntityTransaction tx = em.getTransaction();
+        try {
+            tx.begin();
+            
+            // Re-read both entities in the same session to ensure they're managed
+            Network managedNetwork = em.find(Network.class, networkCode);
+            Operator managedOperator = em.find(Operator.class, operatorEmail);
+            
+            if (managedNetwork == null) {
+                throw new ElementNotFoundException("Network does not exist");
+            }
+            if (managedOperator == null) {
+                throw new ElementNotFoundException("Operator does not exist");
+            }
+            
+            // Add operator to the managed network
+            managedNetwork.addOperator(managedOperator);
+            em.flush(); // Ensure changes are persisted
+            
+            // Re-read with operators eagerly loaded using JOIN FETCH
+            Network networkWithOperators = em.createQuery(
+                "SELECT n FROM WR_NETWORK n LEFT JOIN FETCH n.operators WHERE n.code = :code",
+                Network.class)
+                .setParameter("code", networkCode)
+                .getSingleResult();
+            
+            // Force initialization of operators collection while EM is still open
+            // This ensures the collection is fully materialized before EM closes
+            if (networkWithOperators.getOperators() != null) {
+                // Access size to force initialization
+                networkWithOperators.getOperators().size();
+                // Iterate through collection to force full materialization of all elements
+                for (Operator op : networkWithOperators.getOperators()) {
+                    op.getEmail(); // Access each operator to ensure fully loaded
+                }
+            }
+            
+            tx.commit();
+            return networkWithOperators;
+        } catch (RuntimeException e) {
+            if (tx.isActive()) {
+                tx.rollback();
+            }
+            throw e;
+        } finally {
+            em.close();
+        }
     }
 
     @Override
-    public NetworkReport getNetworkReport(String code, String startDate, String endDate)
+    public NetworkReport getNetworkReport(String networkCode, String startDate, String endDate)
         throws InvalidInputDataException, ElementNotFoundException {
             //check for InvalidInputDataException
-        return null;
+            if (networkCode == null) {
+                throw new InvalidInputDataException("Invalid input data");
+            }
+
+            //check for ElementNotFoundException
+            Network n = networkRepository.read(networkCode);
+            if (n == null) {
+                throw new ElementNotFoundException("Network does not exist");
+            }
+
+            // Create and return NetworkReport implementation
+            return new NetworkReportImpl(networkCode, startDate, endDate);
     }
 }
