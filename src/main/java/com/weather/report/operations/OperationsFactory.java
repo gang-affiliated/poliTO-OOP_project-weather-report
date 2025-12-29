@@ -16,7 +16,7 @@ public final class OperationsFactory {
    * @return implementation of {@link NetworkOperations} configured for R1/R4
    */
   public static NetworkOperations getNetworkOperations() {
-    return null;
+    return new NetworkOperationImplementation();
   }
 
   /**

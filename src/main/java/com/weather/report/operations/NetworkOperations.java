@@ -9,6 +9,7 @@ import com.weather.report.exceptions.UnauthorizedException;
 import com.weather.report.model.entities.Network;
 import com.weather.report.model.entities.Operator;
 import com.weather.report.reports.NetworkReport;
+import com.weather.report.repositories.CRUDRepository;
 
 /**
  * Operations for managing networks and operators (R1) and for producing the
@@ -18,6 +19,8 @@ import com.weather.report.reports.NetworkReport;
  * fields, and deletion notifications via {@code AlertingService}.
  */
 public interface NetworkOperations {
+    //we need a network repository to perform operations
+    //CRUDRepository<Network, String> networkRepository = new CRUDRepository<>(Network.class);
 
   /**
    * Creates a network with the provided attributes.
