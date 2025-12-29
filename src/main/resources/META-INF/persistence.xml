@@ -6,6 +6,8 @@
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         <class>com.weather.report.model.entities.User</class>
         <class>com.weather.report.model.entities.Measurement</class>
+        <class>com.weather.report.model.entities.Sensor</class>
+        <class>com.weather.report.model.entities.Threshold</class>
         <properties>
             <property name="jakarta.persistence.jdbc.driver" value="org.h2.Driver" />
             <property name="jakarta.persistence.jdbc.url"
