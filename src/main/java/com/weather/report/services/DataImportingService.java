@@ -1,15 +1,23 @@
 package com.weather.report.services;
 
-import com.weather.report.model.entities.Measurement;
-import com.weather.report.model.entities.Sensor;
-import com.weather.report.repositories.CRUDRepository;
+
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import com.weather.report.WeatherReport;
-import com.weather.report.repositories.MeasurementRepository;
+import java.util.Collection;
 
+import com.weather.report.WeatherReport;
+import com.weather.report.model.ThresholdType;
+import com.weather.report.model.entities.Measurement;
+import com.weather.report.model.entities.Network;
+import com.weather.report.model.entities.Operator;
+import com.weather.report.model.entities.Sensor;
+import com.weather.report.model.entities.Threshold;
+import com.weather.report.persistence.PersistenceManager;
+import com.weather.report.repositories.CRUDRepository;
+import com.weather.report.repositories.MeasurementRepository;
+import jakarta.persistence.EntityManager;
 
 /**
  * Service responsible for importing measurements from CSV files and validating
@@ -86,6 +94,58 @@ public class DataImportingService {
         .findFirst()
         .orElse(null);
     /***********************************************************************/
+    
+    if (currentSensor == null) {
+      return;
+    }
+    
+    Threshold threshold = currentSensor.getThreshold();
+    if (threshold == null) {
+      return;
+    }
+    
+    double measurementValue = measurement.getValue();
+    double thresholdValue = threshold.getValue();
+    ThresholdType thresholdType = threshold.getType();
+    
+    boolean isViolation = false;
+    if (thresholdType == ThresholdType.GREATER_THAN) {
+      isViolation = measurementValue > thresholdValue;
+    } else if (thresholdType == ThresholdType.LESS_THAN) {
+      isViolation = measurementValue < thresholdValue;
+    } else if (thresholdType == ThresholdType.GREATER_OR_EQUAL) {
+      isViolation = measurementValue >= thresholdValue;
+    } else if (thresholdType == ThresholdType.LESS_OR_EQUAL) {
+      isViolation = measurementValue <= thresholdValue;
+    } else if (thresholdType == ThresholdType.EQUAL) {
+      isViolation = measurementValue == thresholdValue;
+    } else if (thresholdType == ThresholdType.NOT_EQUAL) {
+      isViolation = measurementValue != thresholdValue;
+    }
+    
+    if (isViolation) {
+      EntityManager em = PersistenceManager.getEntityManager();
+      try {
+        Network network = em.createQuery(
+            "SELECT n FROM WR_NETWORK n LEFT JOIN FETCH n.operators WHERE n.code = :code",
+            Network.class)
+            .setParameter("code", measurement.getNetworkCode())
+            .getResultStream()
+            .findFirst()
+            .orElse(null);
+        
+        if (network != null) {
+          Collection<Operator> operators = network.getOperators();
+          if (operators != null && !operators.isEmpty()) {
+            operators.size();
+            Collection<Operator> operatorsCopy = new java.util.ArrayList<>(operators);
+            AlertingService.notifyThresholdViolation(operatorsCopy, measurement.getSensorCode());
+          }
+        }
+      } finally {
+        em.close();
+      }
+    }
   }
 
 }

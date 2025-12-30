@@ -2,7 +2,10 @@ package com.weather.report.repositories;
 
 import java.util.List;
 
+import com.weather.report.persistence.PersistenceManager;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityTransaction;
 
 /**
  * Generic repository exposing basic CRUD operations backed by the persistence
@@ -48,18 +51,31 @@ public class CRUDRepository<T, ID> {
    *
    * @param entity entity to persist
    * @return persisted entity
+   * 
+   * -opens entity manager (persistence manager)
+   * -opens transaction
+   * -begins transaction
+   * -persists entity
+   * -commits transaction
+   * -rollbacks transaction on error
+   * -closes entity manager
    */
   public T create(T entity) {
-    var em = com.weather.report.persistence.PersistenceManager.getEntityManager();
+    EntityManager em = PersistenceManager.getEntityManager();
+    EntityTransaction tx = em.getTransaction();
+
     try {
-      em.getTransaction().begin();
-      em.persist(entity);
-      em.getTransaction().commit();
+      tx.begin();
+      em.persist(entity); 
+      tx.commit();
       return entity;
-    } finally {
-      if (em.getTransaction().isActive()) {
-        em.getTransaction().rollback();
+    } catch (RuntimeException e) {
+      if (tx.isActive()) {
+        tx.rollback();
       }
+      throw e;
+    } finally 
+    {
       em.close();
     }
   }
@@ -70,9 +86,13 @@ public class CRUDRepository<T, ID> {
    *
    * @param id entity identifier (primary key)
    * @return found entity or {@code null} if absent
+   * 
+   * -opens entity manager (persistence manager)
+   * -finds entity by id
+   * -closes entity manager
    */
   public T read(ID id) {
-    var em = com.weather.report.persistence.PersistenceManager.getEntityManager();
+    EntityManager em = PersistenceManager.getEntityManager();
     try {
       return em.find(entityClass, id);
     } finally {
@@ -85,12 +105,16 @@ public class CRUDRepository<T, ID> {
    * Reads all entities of the managed type.
    *
    * @return list of all entities
+   * 
+   * -opens entity manager (persistence manager)
+   * -creates query to select all entities
+   * -executes query
+   * -closes entity manager
    */
   public List<T> read() {
-    var em = com.weather.report.persistence.PersistenceManager.getEntityManager();
+    EntityManager em = PersistenceManager.getEntityManager();
     try {
-      String jpql = "SELECT e FROM " + getEntityName() + " e";
-      return em.createQuery(jpql, entityClass).getResultList();
+      return em.createQuery("SELECT e FROM " + getEntityName() + " e", entityClass).getResultList(); 
     } finally {
       em.close();
     }
@@ -102,18 +126,31 @@ public class CRUDRepository<T, ID> {
    *
    * @param entity entity with new state
    * @return updated entity
+   * 
+   * -opens entity manager (persistence manager)
+   * -opens transaction
+   * -begins transaction
+   * -merges entity
+   * -commits transaction
+   * -rollbacks transaction on error
+   * -closes entity manager
    */
   public T update(T entity) {
-    var em = com.weather.report.persistence.PersistenceManager.getEntityManager();
+    EntityManager em = PersistenceManager.getEntityManager();
+    EntityTransaction tx = em.getTransaction();
+
     try {
-      em.getTransaction().begin();
-      T merged = em.merge(entity);
-      em.getTransaction().commit();
-      return merged;
-    } finally {
-      if (em.getTransaction().isActive()) {
-        em.getTransaction().rollback();
+      tx.begin();
+      T managed = em.merge(entity); 
+      tx.commit();
+      return managed;
+    } catch (RuntimeException e) { 
+      if (tx.isActive()) {
+        tx.rollback();
       }
+      throw e;
+    } finally {
+
       em.close();
     }
   }
@@ -124,24 +161,38 @@ public class CRUDRepository<T, ID> {
    *
    * @param id entity identifier (primary key)
    * @return deleted entity
+   * 
+   * -opens entity manager (persistence manager)
+   * -opens transaction
+   * -begins transaction
+   * -finds entity by id
+   * -removes entity
+   * -commits transaction
+   * -rollbacks transaction on error
+   * -closes entity manager
+   * 
    */
   public T delete(ID id) {
-    var em = com.weather.report.persistence.PersistenceManager.getEntityManager();
+    EntityManager em = PersistenceManager.getEntityManager();
+    EntityTransaction tx = em.getTransaction();
+
     try {
-      em.getTransaction().begin();
+      tx.begin();
       T entity = em.find(entityClass, id);
       if (entity != null) {
         em.remove(entity);
       }
-      em.getTransaction().commit();
+      tx.commit();
       return entity;
-    } finally {
-      if (em.getTransaction().isActive()) {
-        em.getTransaction().rollback();
+    } catch (RuntimeException e) { 
+      if (tx.isActive()) {
+        tx.rollback();
       }
+      throw e;
+    } finally 
+    {
       em.close();
     }
   }
-
-
+  
 }
