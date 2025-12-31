@@ -23,7 +23,7 @@ public final class OperationsFactory {
    * @return implementation of {@link GatewayOperations} configured for R2/R4
    */
   public static GatewayOperations getGatewayOperations() {
-    return null;
+    return new GatewayOperationsImpl();
   }
 
   /**

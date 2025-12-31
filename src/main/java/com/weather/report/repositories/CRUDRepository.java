@@ -66,7 +66,7 @@ public class CRUDRepository<T, ID> {
 
     try {
       tx.begin();
-      em.persist(entity);
+      em.persist(entity); 
       tx.commit();
       return entity;
     } catch (RuntimeException e) {
@@ -74,10 +74,12 @@ public class CRUDRepository<T, ID> {
         tx.rollback();
       }
       throw e;
-    } finally {
+    } finally 
+    {
       em.close();
     }
   }
+
 
   /**
    * Reads a single entity by identifier.
@@ -98,6 +100,7 @@ public class CRUDRepository<T, ID> {
     }
   }
 
+
   /**
    * Reads all entities of the managed type.
    *
@@ -111,11 +114,13 @@ public class CRUDRepository<T, ID> {
   public List<T> read() {
     EntityManager em = PersistenceManager.getEntityManager();
     try {
-        return em.createQuery("SELECT e FROM " + getEntityName() + " e", entityClass).getResultList();
-      } finally {
+      return em.createQuery("SELECT e FROM " + getEntityName() + " e", entityClass).getResultList(); 
+    } finally {
       em.close();
     }
   }
+
+
   /**
    * Updates an existing entity.
    *
@@ -139,15 +144,17 @@ public class CRUDRepository<T, ID> {
       T managed = em.merge(entity); 
       tx.commit();
       return managed;
-    } catch (RuntimeException e) {
+    } catch (RuntimeException e) { 
       if (tx.isActive()) {
         tx.rollback();
       }
       throw e;
     } finally {
+
       em.close();
     }
   }
+
 
   /**
    * Deletes an entity by identifier (primary key).
@@ -177,12 +184,13 @@ public class CRUDRepository<T, ID> {
       }
       tx.commit();
       return entity;
-    } catch (RuntimeException e) {
+    } catch (RuntimeException e) { 
       if (tx.isActive()) {
         tx.rollback();
       }
       throw e;
-    } finally {
+    } finally 
+    {
       em.close();
     }
   }

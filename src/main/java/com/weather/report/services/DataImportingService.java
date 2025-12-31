@@ -73,6 +73,7 @@ public class DataImportingService {
     }
   }
 
+
   /**
    * Validates the saved measurement against the threshold of the corresponding
    * sensor
@@ -102,7 +103,6 @@ public class DataImportingService {
       return;
     }
     
-   
     double measurementValue = measurement.getValue();
     double thresholdValue = threshold.getValue();
     ThresholdType thresholdType = threshold.getType();
