@@ -66,10 +66,10 @@ public class CRUDRepository<T, ID> {
 
     try {
       tx.begin();
-      em.persist(entity); //idk if this is semantically correct
+      em.persist(entity);
       tx.commit();
       return entity;
-    } catch (RuntimeException e) { //when rollback is needed
+    } catch (RuntimeException e) {
       if (tx.isActive()) {
         tx.rollback();
       }
@@ -111,8 +111,8 @@ public class CRUDRepository<T, ID> {
   public List<T> read() {
     EntityManager em = PersistenceManager.getEntityManager();
     try {
-      return em.createQuery("SELECT e FROM " + getEntityName() + " e", entityClass).getResultList(); //this is JPQL
-    } finally {
+        return em.createQuery("SELECT e FROM " + getEntityName() + " e", entityClass).getResultList();
+      } finally {
       em.close();
     }
   }
@@ -136,10 +136,10 @@ public class CRUDRepository<T, ID> {
 
     try {
       tx.begin();
-      T managed = em.merge(entity); //semantically, the returned entity is the managed one
+      T managed = em.merge(entity); 
       tx.commit();
       return managed;
-    } catch (RuntimeException e) { //when rollback is needed
+    } catch (RuntimeException e) {
       if (tx.isActive()) {
         tx.rollback();
       }
@@ -177,7 +177,7 @@ public class CRUDRepository<T, ID> {
       }
       tx.commit();
       return entity;
-    } catch (RuntimeException e) { //when rollback is needed
+    } catch (RuntimeException e) {
       if (tx.isActive()) {
         tx.rollback();
       }

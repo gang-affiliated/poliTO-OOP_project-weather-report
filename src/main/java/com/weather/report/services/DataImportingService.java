@@ -93,7 +93,6 @@ public class DataImportingService {
         .orElse(null);
     /***********************************************************************/
     
-    // Check if sensor exists and has a threshold
     if (currentSensor == null) {
       return;
     }
@@ -103,7 +102,7 @@ public class DataImportingService {
       return;
     }
     
-    // Check if measurement value violates the threshold
+   
     double measurementValue = measurement.getValue();
     double thresholdValue = threshold.getValue();
     ThresholdType thresholdType = threshold.getType();
@@ -123,9 +122,7 @@ public class DataImportingService {
       isViolation = measurementValue != thresholdValue;
     }
     
-    // If violation detected, notify operators
     if (isViolation) {
-      // Get the network with operators eagerly loaded using JOIN FETCH
       EntityManager em = PersistenceManager.getEntityManager();
       try {
         Network network = em.createQuery(
@@ -138,11 +135,8 @@ public class DataImportingService {
         
         if (network != null) {
           Collection<Operator> operators = network.getOperators();
-          // Force initialization of operators collection while EM is still open
           if (operators != null && !operators.isEmpty()) {
-            // Access operators to ensure they're fully loaded
             operators.size();
-            // Create a copy of the operators list to use after EM closes
             Collection<Operator> operatorsCopy = new java.util.ArrayList<>(operators);
             AlertingService.notifyThresholdViolation(operatorsCopy, measurement.getSensorCode());
           }
