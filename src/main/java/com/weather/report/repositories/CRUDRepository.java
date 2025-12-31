@@ -2,7 +2,10 @@ package com.weather.report.repositories;
 
 import java.util.List;
 
+import com.weather.report.persistence.PersistenceManager;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityTransaction;
 
 /**
  * Generic repository exposing basic CRUD operations backed by the persistence
@@ -25,6 +28,7 @@ public class CRUDRepository<T, ID> {
    * @param entityClass entity class handled by this repository
    */
   public CRUDRepository(Class<T> entityClass) {
+    this.entityClass = entityClass;
   }
 
   /**
@@ -47,48 +51,148 @@ public class CRUDRepository<T, ID> {
    *
    * @param entity entity to persist
    * @return persisted entity
+   * 
+   * -opens entity manager (persistence manager)
+   * -opens transaction
+   * -begins transaction
+   * -persists entity
+   * -commits transaction
+   * -rollbacks transaction on error
+   * -closes entity manager
    */
   public T create(T entity) {
-    return null;
+    EntityManager em = PersistenceManager.getEntityManager();
+    EntityTransaction tx = em.getTransaction();
+
+    try {
+      tx.begin();
+      em.persist(entity); 
+      tx.commit();
+      return entity;
+    } catch (RuntimeException e) {
+      if (tx.isActive()) {
+        tx.rollback();
+      }
+      throw e;
+    } finally 
+    {
+      em.close();
+    }
   }
+
 
   /**
    * Reads a single entity by identifier.
    *
    * @param id entity identifier (primary key)
    * @return found entity or {@code null} if absent
+   * 
+   * -opens entity manager (persistence manager)
+   * -finds entity by id
+   * -closes entity manager
    */
   public T read(ID id) {
-    return null;
+    EntityManager em = PersistenceManager.getEntityManager();
+    try {
+      return em.find(entityClass, id);
+    } finally {
+      em.close();
+    }
   }
+
 
   /**
    * Reads all entities of the managed type.
    *
    * @return list of all entities
+   * 
+   * -opens entity manager (persistence manager)
+   * -creates query to select all entities
+   * -executes query
+   * -closes entity manager
    */
   public List<T> read() {
-    return null;
+    EntityManager em = PersistenceManager.getEntityManager();
+    try {
+      return em.createQuery("SELECT e FROM " + getEntityName() + " e", entityClass).getResultList(); 
+    } finally {
+      em.close();
+    }
   }
+
 
   /**
    * Updates an existing entity.
    *
    * @param entity entity with new state
    * @return updated entity
+   * 
+   * -opens entity manager (persistence manager)
+   * -opens transaction
+   * -begins transaction
+   * -merges entity
+   * -commits transaction
+   * -rollbacks transaction on error
+   * -closes entity manager
    */
   public T update(T entity) {
-    return null;
+    EntityManager em = PersistenceManager.getEntityManager();
+    EntityTransaction tx = em.getTransaction();
+
+    try {
+      tx.begin();
+      T managed = em.merge(entity); 
+      tx.commit();
+      return managed;
+    } catch (RuntimeException e) { 
+      if (tx.isActive()) {
+        tx.rollback();
+      }
+      throw e;
+    } finally {
+
+      em.close();
+    }
   }
+
 
   /**
    * Deletes an entity by identifier (primary key).
    *
    * @param id entity identifier (primary key)
    * @return deleted entity
+   * 
+   * -opens entity manager (persistence manager)
+   * -opens transaction
+   * -begins transaction
+   * -finds entity by id
+   * -removes entity
+   * -commits transaction
+   * -rollbacks transaction on error
+   * -closes entity manager
+   * 
    */
   public T delete(ID id) {
-    return null;
-  }
+    EntityManager em = PersistenceManager.getEntityManager();
+    EntityTransaction tx = em.getTransaction();
 
+    try {
+      tx.begin();
+      T entity = em.find(entityClass, id);
+      if (entity != null) {
+        em.remove(entity);
+      }
+      tx.commit();
+      return entity;
+    } catch (RuntimeException e) { 
+      if (tx.isActive()) {
+        tx.rollback();
+      }
+      throw e;
+    } finally 
+    {
+      em.close();
+    }
+  }
+  
 }
