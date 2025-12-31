@@ -8,7 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
-/// Represnts a measurement taken by a sensor in the weather report system
+/// Represents a measurement taken by a sensor in the weather report system
 @Entity
 public class Measurement {
 
