@@ -1,5 +1,7 @@
 package com.weather.report.operations;
 
+import com.weather.report.operations.impl.SensorOperationsImpl;
+
 /**
  * Central factory providing concrete implementations of the operations
  * interfaces.
@@ -30,7 +32,7 @@ public final class OperationsFactory {
    * @return implementation of {@link SensorOperations} configured for R3/R4
    */
   public static SensorOperations getSensorOperations() {
-    return null;
+    return new SensorOperationsImpl();
   }
 
   /**
