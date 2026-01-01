@@ -9,11 +9,13 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
+
 
 /// A _gateway_ groups multiple devices that monitor the same physical quantity.  
 /// 
-/// It can be configured through parameters that provide information about its state or values needed for interpreting the measurements.
+/// It  can be configured through parameters that provide information about its state or values needed for interpreting the measurements.
 @Entity
 public class Gateway extends Timestamped {
 
@@ -26,6 +28,9 @@ public class Gateway extends Timestamped {
   @OneToMany(mappedBy = "gateway", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
   private Collection<Parameter> parameters = new ArrayList<>();
 
+  @ManyToMany
+  private Collection<Sensor> sensors;
+
   public Gateway() {
   }
 
@@ -37,6 +42,23 @@ public class Gateway extends Timestamped {
 
   public Collection<Parameter> getParameters() {
     return parameters;
+  }
+
+  public Collection<Sensor> getSensors() {
+    return sensors;
+  }
+
+  public void addSensor(Sensor sensor) {
+    if (this.sensors == null) {
+      this.sensors = new ArrayList<>();
+    }
+    this.sensors.add(sensor);
+  }
+
+  public void removeSensor(Sensor sensor) {
+    if (this.sensors != null) {
+      this.sensors.remove(sensor);
+    }
   }
 
   public String getCode() {

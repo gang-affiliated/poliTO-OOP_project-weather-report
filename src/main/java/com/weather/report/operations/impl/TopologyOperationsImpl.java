@@ -185,14 +185,145 @@ public class TopologyOperationsImpl implements TopologyOperations{
     
     @Override
     public Collection<Sensor> getGatewaySensors(String gatewayCode) throws InvalidInputDataException, ElementNotFoundException {
-        return null;
+      if (gatewayCode == null || gatewayCode.isEmpty()) {
+        throw new InvalidInputDataException("Gateway code is required");
+      }
+
+      EntityManager em = PersistenceManager.getEntityManager();
+      try {
+        Gateway gateway = em.createQuery(
+            "SELECT g FROM Gateway g LEFT JOIN FETCH g.sensors WHERE g.code = :gatewayCode",
+            Gateway.class)
+          .setParameter("gatewayCode", gatewayCode)
+          .getResultStream()
+          .findFirst()
+          .orElse(null);
+
+        if (gateway == null) {
+          throw new ElementNotFoundException("Gateway not found");
+        }
+
+        Collection<Sensor> sensors = gateway.getSensors();
+        return sensors == null ? java.util.Collections.emptyList() : sensors;
+
+      } finally {
+        em.close();
+      }
     }
+
     @Override
     public Gateway connectSensor(String sensorCode, String gatewayCode, String username) throws InvalidInputDataException, ElementNotFoundException, UnauthorizedException {
-        return null;
+      if (sensorCode == null || sensorCode.isEmpty()
+          || gatewayCode == null || gatewayCode.isEmpty()
+          || username == null || username.isEmpty()) {
+        throw new InvalidInputDataException("Invalid input data");
+      }
+
+      EntityManager em = PersistenceManager.getEntityManager();
+      EntityTransaction tx = em.getTransaction();
+
+      try {
+        tx.begin();
+
+        Gateway managedGateway = em.find(Gateway.class, gatewayCode);
+        if (managedGateway == null) {
+          throw new ElementNotFoundException("Gateway not found");
+        }
+
+        Sensor managedSensor = em.find(Sensor.class, sensorCode);
+        if (managedSensor == null) {
+          throw new ElementNotFoundException("Sensor not found");
+        }
+
+        User user = userRepository.read(username);
+        if (user == null || user.getType() != UserType.MAINTAINER) {
+          throw new UnauthorizedException("User not authorized");
+        }
+
+        managedGateway.addSensor(managedSensor);
+        em.flush();
+
+        Gateway gatewayWithSensors = em.createQuery(
+            "SELECT g FROM Gateway g LEFT JOIN FETCH g.sensors WHERE g.code = :gatewayCode",
+            Gateway.class)
+          .setParameter("gatewayCode", gatewayCode)
+          .getSingleResult();
+
+        if (gatewayWithSensors.getSensors() != null) {
+          gatewayWithSensors.getSensors().size();
+        }
+
+        tx.commit();
+        return gatewayWithSensors;
+
+      } catch (RuntimeException e) {
+        if (tx.isActive()) {
+          tx.rollback();
+        }
+        throw e;
+      } finally {
+        em.close();
+      }
     }
+    
     @Override
     public Gateway disconnectSensor(String sensorCode, String gatewayCode, String username) throws InvalidInputDataException, ElementNotFoundException, UnauthorizedException {
-        return null;
+      if (sensorCode == null || sensorCode.isEmpty()
+          || gatewayCode == null || gatewayCode.isEmpty()
+          || username == null || username.isEmpty()) {
+        throw new InvalidInputDataException("Invalid input data");
+      }
+
+      EntityManager em = PersistenceManager.getEntityManager();
+      EntityTransaction tx = em.getTransaction();
+
+      try {
+        tx.begin();
+
+        Gateway managedGateway = em.find(Gateway.class, gatewayCode);
+        if (managedGateway == null) {
+          throw new ElementNotFoundException("Gateway not found");
+        }
+
+        Sensor managedSensor = em.find(Sensor.class, sensorCode);
+        if (managedSensor == null) {
+          throw new ElementNotFoundException("Sensor not found");
+        }
+
+        User user = userRepository.read(username);
+        if (user == null || user.getType() != UserType.MAINTAINER) {
+          throw new UnauthorizedException("User not authorized");
+        }
+
+        Collection<Sensor> current = managedGateway.getSensors();
+        if (current == null || !current.contains(managedSensor)) {
+          throw new ElementNotFoundException("Sensor not connected to gateway");
+        }
+
+        managedGateway.removeSensor(managedSensor);
+        em.flush();
+
+        Gateway gatewayWithSensors = em.createQuery(
+            "SELECT g FROM Gateway g LEFT JOIN FETCH g.sensors WHERE g.code = :gatewayCode",
+            Gateway.class)
+          .setParameter("gatewayCode", gatewayCode)
+          .getSingleResult();
+
+        if (gatewayWithSensors.getSensors() != null) {
+          gatewayWithSensors.getSensors().size();
+        }
+
+        tx.commit();
+        return gatewayWithSensors;
+
+      } catch (RuntimeException e) {
+        if (tx.isActive()) {
+          tx.rollback();
+        }
+        throw e;
+      } finally {
+        em.close();
+      }
     }
+    
 }
