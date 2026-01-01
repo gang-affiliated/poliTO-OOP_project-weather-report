@@ -17,10 +17,13 @@ public class Network extends Timestamped {
   @Id
   private String code;
 
+  
   private String name;
   private String description;
   @ManyToMany //many to many relationship with operators
   private Collection<Operator> operators;
+  @ManyToMany //many to many relationship with gateways
+  private Collection<Gateway> gateways;
 
   public Network() {
     // default constructor
@@ -61,5 +64,26 @@ public class Network extends Timestamped {
       this.operators = new java.util.ArrayList<>(); //could also use import java.util.ArrayList;
     }
     this.operators.add(operator);
+  }
+
+  public Collection<Gateway> getGateways() {
+    return gateways;
+  }
+
+  public void setGateways(Collection<Gateway> gateways) {
+    this.gateways = gateways;
+  }
+
+  public void addGateway(Gateway gateway) {
+    if (this.gateways == null) {
+      this.gateways = new java.util.ArrayList<>();
+    }
+    this.gateways.add(gateway);
+  }
+
+  public void removeGateway(Gateway gateway) {
+    if (this.gateways != null) {
+      this.gateways.remove(gateway);
+    }
   }
 }

@@ -1,6 +1,9 @@
 package com.weather.report.operations;
 
+import com.weather.report.operations.impl.GatewayOperationsImpl;
+import com.weather.report.operations.impl.NetworkOperationImplementation;
 import com.weather.report.operations.impl.SensorOperationsImpl;
+import com.weather.report.operations.impl.TopologyOperationsImpl;
 
 /**
  * Central factory providing concrete implementations of the operations
@@ -39,7 +42,7 @@ public final class OperationsFactory {
    * @return implementation of {@link TopologyOperations} configured for R4
    */
   public static TopologyOperations getTopologyOperations() {
-    return null;
+    return new TopologyOperationsImpl();
   }
 
 }

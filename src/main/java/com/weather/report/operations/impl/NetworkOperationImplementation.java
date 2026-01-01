@@ -1,4 +1,4 @@
-package com.weather.report.operations;
+package com.weather.report.operations.impl;
 
 import com.weather.report.model.entities.Network;
 import com.weather.report.model.UserType;
@@ -6,6 +6,7 @@ import com.weather.report.repositories.CRUDRepository;
 import com.weather.report.services.AlertingService;
 import com.weather.report.model.entities.Operator;
 import com.weather.report.model.entities.User;
+import com.weather.report.operations.NetworkOperations;
 import com.weather.report.reports.NetworkReport;
 import com.weather.report.reports.NetworkReportImpl;
 import com.weather.report.exceptions.ElementNotFoundException;

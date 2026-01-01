@@ -1,4 +1,4 @@
-package com.weather.report.operations;
+package com.weather.report.operations.impl;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -23,6 +23,7 @@ import com.weather.report.model.entities.Gateway;
 import com.weather.report.model.entities.Measurement;
 import com.weather.report.model.entities.Parameter;
 import com.weather.report.model.entities.User;
+import com.weather.report.operations.GatewayOperations;
 import com.weather.report.reports.GatewayReport;
 import com.weather.report.reports.Report;
 import com.weather.report.repositories.CRUDRepository;
