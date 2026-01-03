@@ -23,7 +23,6 @@ public class NetworkOperationImplementation implements NetworkOperations {
 
     CRUDRepository<Network, String> networkRepository = new CRUDRepository<>(Network.class);
     CRUDRepository<Operator, String> operatorRepository = new CRUDRepository<>(Operator.class);
-    //we also need user repository to check for authorization
     CRUDRepository<User, String> userRepository = new CRUDRepository<>(User.class);
 
 
@@ -32,16 +31,13 @@ public class NetworkOperationImplementation implements NetworkOperations {
     public Network createNetwork(String code, String name, String description, String username)
         throws IdAlreadyInUseException, InvalidInputDataException, UnauthorizedException {
 
-            //check for InvalidInputDataException
-        if (code == null || !code.matches("NET_\\d{2}") || username == null) {
+        if (code == null || code.isEmpty() || !code.matches("NET_\\d{2}") || username == null || username.isEmpty()) {
             throw new InvalidInputDataException("Invalid input data");}
 
-            //check for UnauthorizedException
         User user = userRepository.read(username);
         if (user == null || user.getType() != UserType.MAINTAINER) {
             throw new UnauthorizedException("User is missing or not authorized");}
 
-            //check for IdAlreadyInUseException
         if (networkRepository.read(code) != null) {
             throw new IdAlreadyInUseException("Network with the same code exists");}
 
@@ -57,28 +53,30 @@ public class NetworkOperationImplementation implements NetworkOperations {
     @Override
     public Network updateNetwork(String code, String name, String description, String username)
         throws InvalidInputDataException, ElementNotFoundException, UnauthorizedException {
-            //check for InvalidInputDataException
-        if (code == null || username == null) {
+        if (code == null || code.isEmpty() || username == null || username.isEmpty()) {
             throw new InvalidInputDataException("Invalid input data");}
 
-            //check for UnauthorizedException
         User user = userRepository.read(username);
         if (user == null || user.getType() != UserType.MAINTAINER) {
             throw new UnauthorizedException("User is missing or not authorized");}
 
-            //check for ElementNotFoundException
         Network n = networkRepository.read(code);
         if (n == null) {
             throw new ElementNotFoundException("Network does not exist");
         }
 
-        //allowed to be null
+        String originalCreatedBy = n.getCreatedBy();
+        java.time.LocalDateTime originalCreatedAt = n.getCreatedAt();
+
         n.setName(name);
         n.setDescription(description);
 
-        //update audit fields
         n.setModifiedBy(username);
         n.setModifiedAt(java.time.LocalDateTime.now());
+        
+        n.setCreatedBy(originalCreatedBy);
+        n.setCreatedAt(originalCreatedAt);
+        
         networkRepository.update(n);
         return n;
     }
@@ -86,16 +84,13 @@ public class NetworkOperationImplementation implements NetworkOperations {
     @Override
     public Network deleteNetwork(String code, String username)
         throws InvalidInputDataException, ElementNotFoundException, UnauthorizedException {
-            //check for InvalidInputDataException
         if (code == null || username == null) {
             throw new InvalidInputDataException("Invalid input data");}
 
-            //check for UnauthorizedException
         User user = userRepository.read(username);
         if (user == null || user.getType() != UserType.MAINTAINER) {
             throw new UnauthorizedException("User is missing or not authorized");}
 
-            //check for ElementNotFoundException
         Network n = networkRepository.read(code);
         if (n == null) {
             throw new ElementNotFoundException("Network does not exist");
@@ -128,16 +123,13 @@ public class NetworkOperationImplementation implements NetworkOperations {
         String username)
         throws InvalidInputDataException, IdAlreadyInUseException, UnauthorizedException {
 
-            //check for InvalidInputDataException
         if (firstName == null || lastName == null || email == null || username == null) {
             throw new InvalidInputDataException("Invalid input data");}
 
-            //check for UnauthorizedException
         User user = userRepository.read(username);
         if (user == null || user.getType() != UserType.MAINTAINER) {
             throw new UnauthorizedException("User is missing or not authorized");}
 
-            //check for IdAlreadyInUseException
         if (operatorRepository.read(email) != null) {
             throw new IdAlreadyInUseException("Operator with the same email exists");}
 
@@ -151,16 +143,13 @@ public class NetworkOperationImplementation implements NetworkOperations {
     @Override
     public Network addOperatorToNetwork(String networkCode, String operatorEmail, String username)
         throws ElementNotFoundException, InvalidInputDataException, UnauthorizedException {
-        //check for InvalidInputDataException
         if (networkCode == null || operatorEmail == null || username == null) {
             throw new InvalidInputDataException("Invalid input data");}
 
-            //check for UnauthorizedException
         User user = userRepository.read(username);
         if (user == null || user.getType() != UserType.MAINTAINER) {
             throw new UnauthorizedException("User is missing or not authorized");}
 
-            //check for ElementNotFoundException
         Network n = networkRepository.read(networkCode);
         if (n == null) {
             throw new ElementNotFoundException("Network does not exist");
@@ -171,13 +160,11 @@ public class NetworkOperationImplementation implements NetworkOperations {
             throw new ElementNotFoundException("Operator does not exist");
         }
 
-        // Use a single EntityManager session to update and re-read with operators loaded
         EntityManager em = PersistenceManager.getEntityManager();
         jakarta.persistence.EntityTransaction tx = em.getTransaction();
         try {
             tx.begin();
             
-            // Re-read both entities in the same session to ensure they're managed
             Network managedNetwork = em.find(Network.class, networkCode);
             Operator managedOperator = em.find(Operator.class, operatorEmail);
             
@@ -188,25 +175,19 @@ public class NetworkOperationImplementation implements NetworkOperations {
                 throw new ElementNotFoundException("Operator does not exist");
             }
             
-            // Add operator to the managed network
             managedNetwork.addOperator(managedOperator);
-            em.flush(); // Ensure changes are persisted
+            em.flush();
             
-            // Re-read with operators eagerly loaded using JOIN FETCH
             Network networkWithOperators = em.createQuery(
                 "SELECT n FROM WR_NETWORK n LEFT JOIN FETCH n.operators WHERE n.code = :code",
                 Network.class)
                 .setParameter("code", networkCode)
                 .getSingleResult();
             
-            // Force initialization of operators collection while EM is still open
-            // This ensures the collection is fully materialized before EM closes
             if (networkWithOperators.getOperators() != null) {
-                // Access size to force initialization
                 networkWithOperators.getOperators().size();
-                // Iterate through collection to force full materialization of all elements
                 for (Operator op : networkWithOperators.getOperators()) {
-                    op.getEmail(); // Access each operator to ensure fully loaded
+                    op.getEmail();
                 }
             }
             
@@ -225,18 +206,15 @@ public class NetworkOperationImplementation implements NetworkOperations {
     @Override
     public NetworkReport getNetworkReport(String networkCode, String startDate, String endDate)
         throws InvalidInputDataException, ElementNotFoundException {
-            //check for InvalidInputDataException
             if (networkCode == null) {
                 throw new InvalidInputDataException("Invalid input data");
             }
 
-            //check for ElementNotFoundException
             Network n = networkRepository.read(networkCode);
             if (n == null) {
                 throw new ElementNotFoundException("Network does not exist");
             }
 
-            // Create and return NetworkReport implementation
             return new NetworkReportImpl(networkCode, startDate, endDate);
     }
 }

@@ -23,17 +23,14 @@ public class TopologyOperationsImpl implements TopologyOperations{
     CRUDRepository<Network, String> networkRepository = new CRUDRepository<>(Network.class);
     CRUDRepository<Gateway, String> gatewayRepository = new CRUDRepository<>(Gateway.class);
     CRUDRepository<User, String> userRepository = new CRUDRepository<>(User.class);
-    CRUDRepository<Sensor, Long> sensorRepository = new CRUDRepository<>(Sensor.class);
+    //CRUDRepository<Sensor, Long> sensorRepository = new CRUDRepository<>(Sensor.class);
 
     @Override
     public Collection<Gateway> getNetworkGateways(String networkCode) throws InvalidInputDataException, ElementNotFoundException {
-        
-        //check for InvalidInputDataException
         if (networkCode == null || networkCode.isEmpty()) {
             throw new InvalidInputDataException("Network code is required");
         }
 
-        //we need to use a single EntityManager session to EAGER load the network and its gateways
         EntityManager em = PersistenceManager.getEntityManager();
         try {
             Network network = em.createQuery(
@@ -49,13 +46,12 @@ public class TopologyOperationsImpl implements TopologyOperations{
             throw new ElementNotFoundException("Network not found");
         }
 
-        //force the gateways to be loaded while em is open
         Collection<Gateway> gateways = network.getGateways();
         if (gateways == null) {
             return Collections.emptyList();
         }
         
-        gateways.size(); //just an operation to force the query to be executed
+        gateways.size();
 
         return gateways;
         } finally {
@@ -65,7 +61,6 @@ public class TopologyOperationsImpl implements TopologyOperations{
 
     @Override
     public Network connectGateway(String networkCode, String gatewayCode, String username) throws InvalidInputDataException, ElementNotFoundException, UnauthorizedException {
-        //check for InvalidInputDataException
         if (networkCode == null || networkCode.isEmpty() || gatewayCode == null || gatewayCode.isEmpty() || username == null || username.isEmpty()) {
             throw new InvalidInputDataException("Invalid input data");
         }
@@ -75,7 +70,6 @@ public class TopologyOperationsImpl implements TopologyOperations{
         try{
             tx.begin();
             
-            // Re-read both entities in the same session to ensure they're managed
             Network managedNetwork = em.find(Network.class, networkCode);
             if (managedNetwork == null) {
                 throw new ElementNotFoundException("Network not found");
@@ -86,24 +80,20 @@ public class TopologyOperationsImpl implements TopologyOperations{
                 throw new ElementNotFoundException("Gateway not found");
             }
             
-            // Check user authorization (can use repository since we're not modifying user)
             User user = userRepository.read(username);
             if (user == null || user.getType() != UserType.MAINTAINER) {
                 throw new UnauthorizedException("User not authorized");
             }
 
-            // Add gateway to the managed network
             managedNetwork.addGateway(managedGateway);
             em.flush();
 
-            // Re-read with gateways eagerly loaded using JOIN FETCH
             Network networkWithGateways = em.createQuery(
                 "SELECT n FROM WR_NETWORK n LEFT JOIN FETCH n.gateways WHERE n.code = :networkCode",
                 Network.class)
                 .setParameter("networkCode", networkCode)
                 .getSingleResult();
             
-            // Force initialization of gateways collection while EM is still open
             if (networkWithGateways.getGateways() != null) {
                 networkWithGateways.getGateways().size();
             }
@@ -122,7 +112,6 @@ public class TopologyOperationsImpl implements TopologyOperations{
     
     @Override
     public Network disconnectGateway(String networkCode, String gatewayCode, String username) throws InvalidInputDataException, ElementNotFoundException, UnauthorizedException {
-        //check for InvalidInputDataException
         if (networkCode == null || networkCode.isEmpty() || gatewayCode == null || gatewayCode.isEmpty() || username == null || username.isEmpty()) {
             throw new InvalidInputDataException("Invalid input data");
         }
@@ -132,25 +121,34 @@ public class TopologyOperationsImpl implements TopologyOperations{
         try{
             tx.begin();
 
-        //check for ElementNotFoundException
-        Network network = em.find(Network.class, networkCode);
+        Network network = em.createQuery(
+            "SELECT n FROM WR_NETWORK n LEFT JOIN FETCH n.gateways WHERE n.code = :networkCode",
+            Network.class)
+            .setParameter("networkCode", networkCode)
+            .getResultList()
+            .stream()
+            .findFirst()
+            .orElse(null);
         if (network == null) {
             throw new ElementNotFoundException("Network not found");
         }
 
         Gateway gateway = em.find(Gateway.class, gatewayCode);
 
-        //check for ElementNotFoundException
         if (gateway == null) {
             throw new ElementNotFoundException("Gateway not found");
         }
 
-        //check for UnauthorizedException
         User user = userRepository.read(username);
         if (user == null || user.getType() != UserType.MAINTAINER) {
             throw new UnauthorizedException("User not authorized");
         }
-        //disconnect the gateway from the network
+        
+        if (network.getGateways() == null || 
+            !network.getGateways().stream().anyMatch(gw -> gw.getCode().equals(gatewayCode))) {
+            throw new ElementNotFoundException("Gateway not connected to network");
+        }
+        
         network.removeGateway(gateway);
         em.flush();
 
@@ -177,11 +175,6 @@ public class TopologyOperationsImpl implements TopologyOperations{
             em.close();
         }
     }
-
-    //need to work with em and tx to not get errors like "Lazy initialization exception"
-    //used runtime exceptions to handle the errors
-    //used em.flush to flush the changes to the database
-    //used tx.rollback to rollback the transaction
     
     @Override
     public Collection<Sensor> getGatewaySensors(String gatewayCode) throws InvalidInputDataException, ElementNotFoundException {

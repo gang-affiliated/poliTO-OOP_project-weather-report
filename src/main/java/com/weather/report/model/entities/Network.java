@@ -39,6 +39,10 @@ public class Network extends Timestamped {
     return operators;
   }
 
+  public void setOperators(Collection<Operator> operators) {
+    this.operators = operators;
+  }
+
   public String getCode() {
     return code;
   }
@@ -61,9 +65,13 @@ public class Network extends Timestamped {
 
   public void addOperator(Operator operator) {
     if (this.operators == null) {
-      this.operators = new java.util.ArrayList<>(); //could also use import java.util.ArrayList;
+      this.operators = new java.util.ArrayList<>();
     }
-    this.operators.add(operator);
+    boolean alreadyExists = this.operators.stream()
+        .anyMatch(op -> op.getEmail().equals(operator.getEmail()));
+    if (!alreadyExists) {
+      this.operators.add(operator);
+    }
   }
 
   public Collection<Gateway> getGateways() {
@@ -78,7 +86,11 @@ public class Network extends Timestamped {
     if (this.gateways == null) {
       this.gateways = new java.util.ArrayList<>();
     }
-    this.gateways.add(gateway);
+    boolean alreadyExists = this.gateways.stream()
+        .anyMatch(gw -> gw.getCode().equals(gateway.getCode()));
+    if (!alreadyExists) {
+      this.gateways.add(gateway);
+    }
   }
 
   public void removeGateway(Gateway gateway) {

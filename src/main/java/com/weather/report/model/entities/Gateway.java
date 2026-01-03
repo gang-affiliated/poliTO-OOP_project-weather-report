@@ -52,7 +52,11 @@ public class Gateway extends Timestamped {
     if (this.sensors == null) {
       this.sensors = new ArrayList<>();
     }
-    this.sensors.add(sensor);
+    boolean alreadyExists = this.sensors.stream()
+        .anyMatch(s -> s.getCode().equals(sensor.getCode()));
+    if (!alreadyExists) {
+      this.sensors.add(sensor);
+    }
   }
 
   public void removeSensor(Sensor sensor) {

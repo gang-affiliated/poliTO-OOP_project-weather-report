@@ -68,10 +68,16 @@ public class SensorOperationsImpl implements SensorOperations {
       throw new ElementNotFoundException("Sensor with code " + code + " not found");
     }
 
+    String originalCreatedBy = existing.getCreatedBy();
+    LocalDateTime originalCreatedAt = existing.getCreatedAt();
+
     existing.setName(name);
     existing.setDescription(description);
     existing.setModifiedBy(username);
     existing.setModifiedAt(LocalDateTime.now());
+    
+    existing.setCreatedBy(originalCreatedBy);
+    existing.setCreatedAt(originalCreatedAt);
 
     return sensorRepository.update(existing);
   }

@@ -88,6 +88,9 @@ public class GatewayOperationsImpl implements GatewayOperations {
 
     validateMaintainer(username);
 
+    String originalCreatedBy = gateway.getCreatedBy();
+    LocalDateTime originalCreatedAt = gateway.getCreatedAt();
+
     if (name != null) {
       gateway.setName(name);
     }
@@ -97,6 +100,9 @@ public class GatewayOperationsImpl implements GatewayOperations {
 
     gateway.setModifiedBy(username);
     gateway.setModifiedAt(LocalDateTime.now());
+    
+    gateway.setCreatedBy(originalCreatedBy);
+    gateway.setCreatedAt(originalCreatedAt);
 
     return gatewayRepository.update(gateway);
   }
@@ -414,14 +420,17 @@ public class GatewayOperationsImpl implements GatewayOperations {
     long span = maxNanos - minNanos;
 
     SortedMap<Report.Range<Duration>, Long> histogram =
-        new TreeMap<>(Comparator.comparing(r -> r.getStart().toNanos()));
+        new TreeMap<>(Comparator
+            .comparing((Report.Range<Duration> r) -> r.getStart().toNanos())
+            .thenComparing(r -> r.getEnd().toNanos())
+            .thenComparing(r -> ((DurationRange) r).bucketIndex));
     List<DurationRange> buckets = new ArrayList<>();
 
     for (int i = 0; i < 20; i++) {
       long startNanos = minNanos + (span * i) / 20;
       long endNanos = (i == 19) ? maxNanos : (minNanos + (span * (i + 1)) / 20);
       boolean last = (i == 19);
-      buckets.add(new DurationRange(Duration.ofNanos(startNanos), Duration.ofNanos(endNanos), last));
+      buckets.add(new DurationRange(Duration.ofNanos(startNanos), Duration.ofNanos(endNanos), last, i));
     }
 
     long[] counts = new long[20];
@@ -540,11 +549,13 @@ public class GatewayOperationsImpl implements GatewayOperations {
     private final Duration start;
     private final Duration end;
     private final boolean inclusiveEnd;
+    private final int bucketIndex;
 
-    public DurationRange(Duration start, Duration end, boolean inclusiveEnd) {
+    public DurationRange(Duration start, Duration end, boolean inclusiveEnd, int bucketIndex) {
       this.start = start;
       this.end = end;
       this.inclusiveEnd = inclusiveEnd;
+      this.bucketIndex = bucketIndex;
     }
 
     @Override
