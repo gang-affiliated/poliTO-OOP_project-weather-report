@@ -50,11 +50,14 @@ public class GatewayOperationsImpl implements GatewayOperations {
   public Gateway createGateway(String code, String name, String description, String username)
       throws IdAlreadyInUseException, InvalidInputDataException, UnauthorizedException {
 
-    validateMaintainer(username);
-
     if (code == null || code.isBlank()) {
       throw new InvalidInputDataException("Gateway code is mandatory");
     }
+    if (username == null || username.isEmpty()) {
+      throw new InvalidInputDataException("Invalid input data");
+    }
+
+    validateMaintainer(username);
     if (!code.matches(GATEWAY_CODE_REGEX)) {
       throw new InvalidInputDataException("Gateway code must follow GW_####");
     }

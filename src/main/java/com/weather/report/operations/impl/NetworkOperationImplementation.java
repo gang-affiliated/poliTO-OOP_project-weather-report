@@ -123,7 +123,10 @@ public class NetworkOperationImplementation implements NetworkOperations {
         String username)
         throws InvalidInputDataException, IdAlreadyInUseException, UnauthorizedException {
 
-        if (firstName == null || lastName == null || email == null || username == null) {
+        if (firstName == null || firstName.isEmpty() || 
+            lastName == null || lastName.isEmpty() || 
+            email == null || email.isEmpty() || 
+            username == null || username.isEmpty()) {
             throw new InvalidInputDataException("Invalid input data");}
 
         User user = userRepository.read(username);
